@@ -1,2 +1,4 @@
 selenium
 matplotlib
+numpy
+tensorflow

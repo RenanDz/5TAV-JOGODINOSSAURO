@@ -1,112 +1,160 @@
-# Treina a IA jogando o chrome://dino de verdade (em tempo real, sem janela).
-# Como usar:
-#   python treinar.py exp1 100
-#   (nome do experimento e quantas partidas jogar)
-#   python treinar.py exp1 10 tela
-#   (abre o Chrome pra ver aprendendo do zero, salva em resultados/exp1_ao_vivo)
+# Treina uma populacao de dinossauros em paralelo no chrome://dino oficial
+# usando Neuroevolucao (Algoritmo Genetico + TensorFlow), HUD dinamica
+# e grafico SVG ao vivo embutido na tela (X = geracao, Y = obstaculos passados).
+#
+# Uso:
+#   python treinar.py [geracoes=30] [n_dinos=30] [--headless]
 
 import csv
 import os
 import sys
 import time
 
-from agente import ACOES, AgenteQ
+from agente import PopulacaoGA
 from dino import JogoDino
-from estados import EXPERIMENTOS, nome_obstaculo
+from estados import vetor_estado
+from grafico import gerar_grafico_csv
 
-RECOMPENSA_VIVO = 1      # a cada decisao em que ele continua vivo
-CUSTO_PULO = 5           # pular custa um pouco, senao ele fica pulando a toa
-RECOMPENSA_BATEU = -100
-TEMPO_MAXIMO = 120       # segundos (em 2 min o jogo ja ta perto da velocidade maxima)
 
-experimento = "exp1"
-total_partidas = 100
-if len(sys.argv) > 1:
-    experimento = sys.argv[1]
-if len(sys.argv) > 2:
-    total_partidas = int(sys.argv[2])
+def parse_args(argv):
+    geracoes = 30
+    n_dinos = 30
+    headless = False
+    nums = []
+    for arg in argv:
+        if arg == "--headless":
+            headless = True
+        else:
+            nums.append(int(arg))
+    if len(nums) >= 1:
+        geracoes = nums[0]
+    if len(nums) >= 2:
+        n_dinos = nums[1]
+    return geracoes, n_dinos, headless
 
-# "tela" abre o Chrome pra ver ele aprendendo do zero (usado na apresentacao).
-# Salva em outra pasta pra nao apagar o treino de verdade.
-modo_tela = "tela" in sys.argv
 
-pegar_estado = EXPERIMENTOS[experimento]
-pasta = os.path.join("resultados", experimento)
-if modo_tela:
-    pasta = os.path.join("resultados", experimento + "_ao_vivo")
-os.makedirs(pasta, exist_ok=True)
+def main():
+    total_geracoes, n_dinos, headless = parse_args(sys.argv[1:])
+    pasta = os.path.join("resultados", "ga")
+    os.makedirs(pasta, exist_ok=True)
 
-agente = AgenteQ()
-jogo = JogoDino(mostrar_tela=modo_tela)
+    populacao = PopulacaoGA(n_dinos=n_dinos)
+    jogo = JogoDino(mostrar_tela=not headless, n_dinos=n_dinos)
 
-arquivo = open(os.path.join(pasta, "treino.csv"), "w", newline="")
-csv_treino = csv.writer(arquivo)
-csv_treino.writerow(["partida", "pontos", "velocidade", "bateu_em", "pulos", "epsilon", "segundos"])
-arquivo.flush()
-
-print(f"Treinando {experimento} por {total_partidas} partidas")
-
-for partida in range(1, total_partidas + 1):
-    inicio = time.time()
-    estado = None
-    acao = None
-    pulos = 0
-
-    while True:
-        time.sleep(0.02)
-        info = jogo.ler()
-
-        if info["bateu"]:
-            if estado is not None:
-                agente.aprender(estado, acao, RECOMPENSA_BATEU, None, True)
-            break
-
-        if time.time() - inicio > TEMPO_MAXIMO:
-            break
-
-        # no ar nao tem o que decidir, so espera cair
-        if info["pulando"]:
-            continue
-
-        novo_estado = pegar_estado(info)
-
-        # agora que viu o resultado, aprende com a decisao anterior
-        if estado is not None:
-            recompensa = RECOMPENSA_VIVO
-            if acao == 1:
-                recompensa -= CUSTO_PULO
-            agente.aprender(estado, acao, recompensa, novo_estado, False)
-
-        acao = agente.escolher_acao(novo_estado)
-        if acao == 1:
-            jogo.pular()
-            pulos += 1
-        estado = novo_estado
-
-        if modo_tela:
-            notas = agente.notas(estado)
-            jogo.mostrar_texto(f"TREINANDO  partida {partida}  |  estados aprendidos: {len(agente.q)}\n"
-                               f"estado {estado}  distancia: {info['distancia']:.0f} px\n"
-                               f"nota nada: {notas[0]:.1f}  nota pular: {notas[1]:.1f}\n"
-                               f"acao: {ACOES[acao].upper()}")
-
-    if info["bateu"]:
-        bateu_em = nome_obstaculo(info)
-    else:
-        bateu_em = "nao bateu"
-    segundos = round(time.time() - inicio, 1)
-
-    csv_treino.writerow([partida, info["pontos"], round(info["velocidade"], 2), bateu_em,
-                         pulos, round(agente.epsilon, 4), segundos])
+    csv_path = os.path.join(pasta, "treino.csv")
+    arquivo = open(csv_path, "w", newline="")
+    csv_treino = csv.writer(arquivo)
+    csv_treino.writerow([
+        "geracao", "melhor_obstaculos", "media_obstaculos",
+        "melhor_pontos", "velocidade", "segundos",
+    ])
     arquivo.flush()
-    print(f"partida {partida:3d} | pontos {info['pontos']:5d} | velocidade {info['velocidade']:5.2f} | bateu em: {bateu_em}")
 
-    agente.epsilon = agente.epsilon * 0.95
-    agente.salvar(os.path.join(pasta, "q_table.json"))
-    if modo_tela:
-        time.sleep(1.5)  # da tempo de ver onde ele bateu
-    jogo.reiniciar()
+    melhor_historico = -1
+    geracoes_hist = []
+    melhores_hist = []
+    medias_hist = []
+    print(f"Treinando {n_dinos} dinos por {total_geracoes} geracoes (headless={headless})")
 
-arquivo.close()
-jogo.fechar()
-print("Fim do treino")
+    try:
+        for geracao in range(1, total_geracoes + 1):
+            inicio = time.time()
+
+            while True:
+                time.sleep(0.02)
+                pop_info = jogo.ler_populacao()
+
+                if pop_info["todos_mortos"]:
+                    break
+
+                def _estado_dino(d):
+                    return vetor_estado({
+                        "tem_obstaculo": pop_info["tem_obstaculo"],
+                        "distancia": pop_info["distancia"],
+                        "largura": pop_info["largura"],
+                        "altura": pop_info["altura"],
+                        "comprimento": pop_info["comprimento"],
+                        "tipo": pop_info["tipo"],
+                        "velocidade": pop_info["velocidade"],
+                        "dino_y": d["dino_y"],
+                    })
+
+                estados = [
+                    None if (not d["vivo"] or d["pulando"]) else _estado_dino(d)
+                    for d in pop_info["dinos"]
+                ]
+
+                acoes, _ = populacao.escolher_acoes(estados)
+                jogo.aplicar_acoes_populacao(acoes)
+
+                idx_lider = pop_info["idx_lider"]
+                if not headless and idx_lider >= 0:
+                    lider = pop_info["dinos"][idx_lider]
+                    estado_lider = estados[idx_lider]
+                    if estado_lider is None:
+                        estado_lider = _estado_dino(lider)
+                    oculta, saidas_lider, w1, w2 = populacao.individuos[idx_lider].ativacoes(estado_lider)
+                    acao_lider = int(saidas_lider.argmax()) if lider["pulando"] else acoes[idx_lider]
+                    jogo.atualizar_hud({
+                        "cabecalho": f"Geração: {geracao}/{total_geracoes}",
+                        "vivos": f"{pop_info['vivos']}/{n_dinos}",
+                        "velocidade": pop_info["velocidade"],
+                        "recorde": max(0, melhor_historico),
+                        "obstaculos": pop_info["obstaculos_passados"],
+                        "pontos": pop_info["pontos"],
+                    })
+                    valores_brutos = [
+                        pop_info["distancia"],
+                        pop_info["largura"],
+                        pop_info["altura"],
+                        pop_info["comprimento"],
+                        pop_info["velocidade"],
+                        lider["dino_y"],
+                    ]
+                    jogo.atualizar_rede(
+                        estado_lider, valores_brutos, oculta, saidas_lider, acao_lider, w1, w2
+                    )
+
+            dinos = pop_info["dinos"]
+            fitness = [d["obstaculos"] * 1000 + d["pontos"] for d in dinos]
+            idx_melhor = max(range(n_dinos), key=lambda i: fitness[i])
+            melhor_obs = max(d["obstaculos"] for d in dinos)
+            media_obs = sum(d["obstaculos"] for d in dinos) / n_dinos
+            melhor_pontos = max(d["pontos"] for d in dinos)
+            segundos = round(time.time() - inicio, 1)
+
+            if melhor_obs >= melhor_historico:
+                melhor_historico = melhor_obs
+                populacao.salvar_melhor(pasta, idx_melhor, geracao, melhor_obs)
+
+            populacao.evoluir(fitness)
+
+            csv_treino.writerow([
+                geracao, melhor_obs, round(media_obs, 2),
+                melhor_pontos, round(pop_info["velocidade"], 2), segundos,
+            ])
+            arquivo.flush()
+            print(
+                f"geracao {geracao:3d} | melhor_obs {melhor_obs:3d} | media_obs {media_obs:5.2f} | "
+                f"pontos {melhor_pontos:5d} | vel {pop_info['velocidade']:5.2f} | {segundos}s"
+            )
+
+            geracoes_hist.append(geracao)
+            melhores_hist.append(melhor_obs)
+            medias_hist.append(media_obs)
+            if not headless:
+                jogo.atualizar_grafico(geracoes_hist, melhores_hist, medias_hist)
+
+            jogo.reiniciar_populacao()
+
+    except KeyboardInterrupt:
+        print("\nTreino interrompido pelo usuario. Salvando grafico...")
+    finally:
+        arquivo.close()
+        jogo.fechar()
+        gerar_grafico_csv(csv_path, os.path.join("graficos", "treino_ga.png"))
+        print("Fim do treino")
+
+
+if __name__ == "__main__":
+    main()

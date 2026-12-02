@@ -44,10 +44,13 @@ def main():
     jogo = JogoDino(mostrar_tela=not headless, n_dinos=1)
     resultados = []
 
-    # salva cada partida assim que acaba
-    arquivo = open(os.path.join(pasta, "validacao.csv"), "w", newline="")
-    saida = csv.writer(arquivo)
-    saida.writerow(["partida", "obstaculos", "pontos", "velocidade", "bateu_em", "segundos"])
+    # so salva o csv no teste sem janela. Com janela e demonstracao,
+    # pra nao apagar o resultado da validacao oficial.
+    salvar = headless
+    if salvar:
+        arquivo = open(os.path.join(pasta, "validacao.csv"), "w", newline="")
+        saida = csv.writer(arquivo)
+        saida.writerow(["partida", "obstaculos", "pontos", "velocidade", "bateu_em", "segundos"])
 
     try:
         for partida in range(1, partidas + 1):
@@ -89,9 +92,10 @@ def main():
             bateu_em = nome_obstaculo(info) if info["bateu"] else "nao bateu"
             obs_final = info["obstaculos_passados"]
             resultados.append((obs_final, info["pontos"], bateu_em))
-            saida.writerow([partida, obs_final, info["pontos"], round(info["velocidade"], 2),
-                            bateu_em, round(time.time() - inicio, 1)])
-            arquivo.flush()
+            if salvar:
+                saida.writerow([partida, obs_final, info["pontos"], round(info["velocidade"], 2),
+                                bateu_em, round(time.time() - inicio, 1)])
+                arquivo.flush()
             print(
                 f"partida {partida}/{partidas} | obstaculos {obs_final:3d} | "
                 f"pontos {info['pontos']:5d} | bateu em: {bateu_em}"
@@ -101,7 +105,8 @@ def main():
                 time.sleep(1.5)
             jogo.reiniciar()
     finally:
-        arquivo.close()
+        if salvar:
+            arquivo.close()
         jogo.fechar()
 
     if resultados:

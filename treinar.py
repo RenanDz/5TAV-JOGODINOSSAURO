@@ -3,7 +3,9 @@
 # e grafico SVG ao vivo embutido na tela (X = geracao, Y = obstaculos passados).
 #
 # Uso:
-#   python treinar.py [geracoes=30] [n_dinos=30] [--headless] [--vaivem]
+#   python treinar.py [geracoes=30] [n_dinos=30] [--headless] [--vaivem] [--demo]
+#
+# --demo e pra apresentacao: salva em resultados/demo e nao mexe nos treinos.
 #
 # Por padrao o jogo fica igual ao original e cada geracao vai ate 2 min
 # (mesmo limite da validacao). --vaivem liga o jeito antigo: a velocidade
@@ -27,24 +29,31 @@ def parse_args(argv):
     n_dinos = 30
     headless = False
     vaivem = False
+    demo = False
     nums = []
     for arg in argv:
         if arg == "--headless":
             headless = True
         elif arg == "--vaivem":
             vaivem = True
+        elif arg == "--demo":
+            demo = True
         else:
             nums.append(int(arg))
     if len(nums) >= 1:
         geracoes = nums[0]
     if len(nums) >= 2:
         n_dinos = nums[1]
-    return geracoes, n_dinos, headless, vaivem
+    return geracoes, n_dinos, headless, vaivem, demo
 
 
 def main():
-    total_geracoes, n_dinos, headless, vaivem = parse_args(sys.argv[1:])
+    total_geracoes, n_dinos, headless, vaivem, demo = parse_args(sys.argv[1:])
     pasta = os.path.join("resultados", "ga")
+    grafico_png = os.path.join("graficos", "treino_ga.png")
+    if demo:
+        pasta = os.path.join("resultados", "demo")
+        grafico_png = os.path.join(pasta, "treino_demo.png")
     os.makedirs(pasta, exist_ok=True)
 
     populacao = PopulacaoGA(n_dinos=n_dinos)
@@ -163,7 +172,7 @@ def main():
     finally:
         arquivo.close()
         jogo.fechar()
-        gerar_grafico_csv(csv_path, os.path.join("graficos", "treino_ga.png"))
+        gerar_grafico_csv(csv_path, grafico_png)
         print("Fim do treino")
 
 

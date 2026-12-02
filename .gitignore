@@ -1,4 +1,5 @@
 __pycache__/
 *.pyc
 .venv/
-resultados/*_ao_vivo/
+**/resultados/*_ao_vivo/
+resultados/demo/

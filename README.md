@@ -8,7 +8,7 @@ Uma IA que aprende sozinha a jogar o jogo do dinossauro que aparece no Chrome qu
 O trabalho teve duas fases:
 
 1. Q-Learning com tabela, só pulando (pasta `fase1_qlearning/`)
-2. Neuroevolução, que é algoritmo genético com rede neural no TensorFlow, pulando e agachando (raiz do projeto)
+2. Neuroevolução, que é algoritmo genético com rede neural no TensorFlow, com três ações: nada, pular e agachar (raiz do projeto)
 
 ## Como rodar
 
@@ -65,11 +65,11 @@ O que a gente aprendeu nessa fase:
 
 - O exp1 descobriu sozinho que tem que pular quando o obstáculo está entre 60 e 99 px.
 - Mais informação deixou a tabela maior, e com o mesmo tempo de treino ela ficou com buracos. O exp3 nunca testou pular em 151 das 207 situações. A tabela não generaliza: o que ela aprende numa situação não vale pra outra parecida.
-- Sem saber a altura do obstáculo, o exp1 pula no pássaro alto e bate. O pássaro no meio só dá pra passar bem agachando.
+- Sem saber a altura do obstáculo, o exp1 pula no pássaro alto e bate. Pro pássaro no meio, agachar parecia o caminho.
 
 Isso levou à fase 2: uma rede neural, que generaliza pra situações parecidas, e a ação de agachar.
 
-## Fase 2: neuroevolução com TensorFlow (pular e agachar)
+## Fase 2: neuroevolução com TensorFlow (nada, pular e agachar)
 
 Cada dino tem uma rede neural pequena montada no TensorFlow/Keras:
 
@@ -99,6 +99,17 @@ Todos validados no jogo original, sem nenhuma mudança na velocidade, com limite
 | Fase 2, segundo treino (jogo original, 2 min por geração) | 292 | 0 de 10 |
 
 O primeiro treino teve 50 dinos e 2h36. O segundo teve 30 dinos e 26 minutos, então a comparação entre os dois não é justa no tempo de treino. Outra hipótese pro segundo ter ido pior: com o vaivém a velocidade volta pra 6, então cada geração passa por mais obstáculos e o algoritmo tem mais informação pra escolher o melhor. O melhor modelo é o do primeiro treino, em `resultados/ga_vaivem` (`python validar.py 10 ga_vaivem`).
+
+O modelo pode agachar, mas aprendeu a pular tudo. Contamos as decisões dele numa partida de 2 minutos (113 obstáculos) com o obstáculo a menos de 100 px:
+
+| Obstáculo perto | Pulou | Nada | Agachou |
+|---|---|---|---|
+| Pássaro alto | 6 | 1 | 0 |
+| Pássaro no meio | 4 | 1 | 0 |
+| Pássaro baixo | 3 | 0 | 0 |
+| Cacto | 28 | 30 | 0 |
+
+Ele só agachou 19 vezes, sempre com o obstáculo longe, onde não muda nada. Dá pra passar o pássaro no meio pulando na hora certa, a nota é a mesma pra quem passa pulando ou agachado, e esse pássaro é raro (só depois da velocidade 8,5). Então uma rede que aprendesse a agachar quase nunca teria vantagem na seleção.
 
 Gráficos em `graficos/` (fase 2) e `fase1_qlearning/graficos/` (fase 1).
 
@@ -135,3 +146,4 @@ Fase 1 (`fase1_qlearning/`): `dino.py`, `agente.py` (tabela Q), `estados.py`, `t
 - Aumentar o limite de tempo no treino e na validação (por exemplo 5 minutos), pra diferenciar os dinos que já aguentam os 2 minutos
 - Calcular a rede no numpy durante o treino, pra todos os dinos reagirem rápido mesmo com a população inteira viva
 - Detectar e descartar sozinho as partidas em que a velocidade dobra
+- Dar nota extra por passar agachado, pra ele aprender a usar o agachar

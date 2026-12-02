@@ -57,6 +57,7 @@ var n = arguments[0];
 var dinoX = r.tRex.xPos || 24;
 
 r.__multiAtivo = n > 1;
+r.__oscilarVel = arguments[1];
 r.__dinoX = dinoX;
 r.__obstaculosPassados = 0;
 r.__todosMortos = false;
@@ -102,9 +103,9 @@ if (!r.__hookInstalado) {
         origUpdate();
 
         if (r.playing && !r.crashed) {
-            // o vaivem de velocidade (sobe ate 13 e volta pra 6) so vale no treino
-            // com varios dinos. Na validacao (1 dino) o jogo fica igual ao original.
-            if (!r.__multiAtivo) {
+            // vaivem de velocidade (sobe ate 13 e volta pra 6). Desligado por padrao,
+            // ai o jogo fica igual ao original. So liga no treino com --vaivem.
+            if (!r.__oscilarVel) {
                 r.__dirVel = 1;
             } else if (r.__dirVel === 1 && r.currentSpeed >= r.config.maxSpeed) {
                 r.__dirVel = -1;
@@ -358,7 +359,7 @@ def _encontrar_navegador():
 class JogoDino:
     """Controla e le o estado do chrome://dino (1 dino ou populacao de N dinos)."""
 
-    def __init__(self, mostrar_tela=True, n_dinos=1):
+    def __init__(self, mostrar_tela=True, n_dinos=1, oscilar_velocidade=False):
         self.n_dinos = n_dinos
         opcoes = webdriver.ChromeOptions()
         binario = _encontrar_navegador()
@@ -385,7 +386,7 @@ class JogoDino:
         if mostrar_tela:
             self.driver.execute_script(AJUSTAR_LAYOUT_JS)
         self.reiniciar()
-        self.driver.execute_script(INSTALAR_HOOK_JS, n_dinos)
+        self.driver.execute_script(INSTALAR_HOOK_JS, n_dinos, bool(oscilar_velocidade))
 
     def apertar(self, tecla):
         ActionChains(self.driver).send_keys(tecla).perform()
@@ -440,6 +441,12 @@ class JogoDino:
 
     def reiniciar_populacao(self):
         time.sleep(0.25)
+        # se a geracao acabou pelo limite de tempo o jogo ainda ta rodando.
+        # Da o game over e espera um pouco antes de reiniciar, senao pode
+        # sobrar uma atualizacao extra e a velocidade sobe em dobro.
+        if not self.driver.execute_script("return Runner.getInstance().crashed;"):
+            self.driver.execute_script("Runner.getInstance().gameOver();")
+            time.sleep(0.3)
         self.driver.execute_script(REINICIAR_POP_JS)
 
     def atualizar_hud(self, dados_hud):

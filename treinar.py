@@ -3,7 +3,11 @@
 # e grafico SVG ao vivo embutido na tela (X = geracao, Y = obstaculos passados).
 #
 # Uso:
-#   python treinar.py [geracoes=30] [n_dinos=30] [--headless]
+#   python treinar.py [geracoes=30] [n_dinos=30] [--headless] [--vaivem]
+#
+# Por padrao o jogo fica igual ao original e cada geracao vai ate 2 min
+# (mesmo limite da validacao). --vaivem liga o jeito antigo: a velocidade
+# sobe ate 13 e volta pra 6, sem limite de tempo.
 
 import csv
 import os
@@ -15,31 +19,36 @@ from dino import JogoDino
 from estados import vetor_estado
 from grafico import gerar_grafico_csv
 
+TEMPO_MAXIMO_GERACAO = 120  # segundos, igual a validacao
+
 
 def parse_args(argv):
     geracoes = 30
     n_dinos = 30
     headless = False
+    vaivem = False
     nums = []
     for arg in argv:
         if arg == "--headless":
             headless = True
+        elif arg == "--vaivem":
+            vaivem = True
         else:
             nums.append(int(arg))
     if len(nums) >= 1:
         geracoes = nums[0]
     if len(nums) >= 2:
         n_dinos = nums[1]
-    return geracoes, n_dinos, headless
+    return geracoes, n_dinos, headless, vaivem
 
 
 def main():
-    total_geracoes, n_dinos, headless = parse_args(sys.argv[1:])
+    total_geracoes, n_dinos, headless, vaivem = parse_args(sys.argv[1:])
     pasta = os.path.join("resultados", "ga")
     os.makedirs(pasta, exist_ok=True)
 
     populacao = PopulacaoGA(n_dinos=n_dinos)
-    jogo = JogoDino(mostrar_tela=not headless, n_dinos=n_dinos)
+    jogo = JogoDino(mostrar_tela=not headless, n_dinos=n_dinos, oscilar_velocidade=vaivem)
 
     csv_path = os.path.join(pasta, "treino.csv")
     arquivo = open(csv_path, "w", newline="")
@@ -65,6 +74,8 @@ def main():
                 pop_info = jogo.ler_populacao()
 
                 if pop_info["todos_mortos"]:
+                    break
+                if not vaivem and time.time() - inicio > TEMPO_MAXIMO_GERACAO:
                     break
 
                 def _estado_dino(d):

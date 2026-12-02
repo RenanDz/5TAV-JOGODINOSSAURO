@@ -77,6 +77,9 @@ class PopulacaoGA:
         self.forca_mutacao = forca_mutacao
         self.elitismo = 1
         self.individuos = [RedeDino() for _ in range(n_dinos)]
+        # melhor rede de todas as geracoes (nao so da ultima)
+        self.melhor_pesos = None
+        self.melhor_fitness = -1
 
     def escolher_acoes(self, estados_por_dino):
         acoes = []
@@ -102,7 +105,13 @@ class PopulacaoGA:
 
     def evoluir(self, fitness_list):
         idx_melhor = max(range(self.n_dinos), key=lambda i: fitness_list[i])
-        melhor_pesos = self.individuos[idx_melhor].get_weights()
+
+        # Guarda o melhor de todos. Antes era so o melhor da geracao, e quando a
+        # rede boa dava azar numa geracao uma pior tomava o lugar e ela se perdia.
+        if fitness_list[idx_melhor] >= self.melhor_fitness:
+            self.melhor_fitness = fitness_list[idx_melhor]
+            self.melhor_pesos = self.individuos[idx_melhor].get_weights()
+        melhor_pesos = self.melhor_pesos
 
         novos_pesos = [[np.copy(w) for w in melhor_pesos]]
         for _ in range(1, self.n_dinos):

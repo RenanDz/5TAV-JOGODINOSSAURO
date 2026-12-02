@@ -2,7 +2,8 @@
 # com HUD dinamica mostrando entradas, saidas da rede TensorFlow e acao ativa.
 #
 # Uso:
-#   python validar.py [partidas=5] [--headless]
+#   python validar.py [partidas=5] [--headless] [pasta=ga]
+#   ex: python validar.py 10 --headless ga_vaivem  (valida o modelo antigo)
 
 import csv
 import os
@@ -20,17 +21,20 @@ TEMPO_MAXIMO = 120
 def parse_args(argv):
     partidas = 5
     headless = False
+    nome_pasta = "ga"
     for arg in argv:
         if arg == "--headless":
             headless = True
-        else:
+        elif arg.isdigit():
             partidas = int(arg)
-    return partidas, headless
+        else:
+            nome_pasta = arg
+    return partidas, headless, nome_pasta
 
 
 def main():
-    partidas, headless = parse_args(sys.argv[1:])
-    pasta = os.path.join("resultados", "ga")
+    partidas, headless, nome_pasta = parse_args(sys.argv[1:])
+    pasta = os.path.join("resultados", nome_pasta)
     modelo_path = os.path.join(pasta, "melhor_modelo.keras")
     if not os.path.exists(modelo_path):
         print(f"Modelo nao encontrado em {modelo_path}. Rode treinar.py antes.")

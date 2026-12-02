@@ -102,7 +102,11 @@ if (!r.__hookInstalado) {
         origUpdate();
 
         if (r.playing && !r.crashed) {
-            if (r.__dirVel === 1 && r.currentSpeed >= r.config.maxSpeed) {
+            // o vaivem de velocidade (sobe ate 13 e volta pra 6) so vale no treino
+            // com varios dinos. Na validacao (1 dino) o jogo fica igual ao original.
+            if (!r.__multiAtivo) {
+                r.__dirVel = 1;
+            } else if (r.__dirVel === 1 && r.currentSpeed >= r.config.maxSpeed) {
                 r.__dirVel = -1;
             } else if (r.__dirVel === -1) {
                 r.currentSpeed = Math.max(r.config.speed, velAntes - r.config.acceleration);

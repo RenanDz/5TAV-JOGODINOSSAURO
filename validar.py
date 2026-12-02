@@ -4,6 +4,7 @@
 # Uso:
 #   python validar.py [partidas=5] [--headless]
 
+import csv
 import os
 import sys
 import time
@@ -11,6 +12,9 @@ import time
 from agente import PopulacaoGA
 from dino import JogoDino
 from estados import nome_obstaculo, vetor_estado
+
+# mesmo limite do teste da fase 1 (Q-Learning), pra dar pra comparar
+TEMPO_MAXIMO = 120
 
 
 def parse_args(argv):
@@ -36,13 +40,19 @@ def main():
     jogo = JogoDino(mostrar_tela=not headless, n_dinos=1)
     resultados = []
 
+    # salva cada partida assim que acaba
+    arquivo = open(os.path.join(pasta, "validacao.csv"), "w", newline="")
+    saida = csv.writer(arquivo)
+    saida.writerow(["partida", "obstaculos", "pontos", "velocidade", "bateu_em", "segundos"])
+
     try:
         for partida in range(1, partidas + 1):
+            inicio = time.time()
             while True:
                 time.sleep(0.02)
                 info = jogo.ler()
 
-                if info["bateu"]:
+                if info["bateu"] or time.time() - inicio > TEMPO_MAXIMO:
                     break
 
                 estado = vetor_estado(info)
@@ -75,6 +85,9 @@ def main():
             bateu_em = nome_obstaculo(info) if info["bateu"] else "nao bateu"
             obs_final = info["obstaculos_passados"]
             resultados.append((obs_final, info["pontos"], bateu_em))
+            saida.writerow([partida, obs_final, info["pontos"], round(info["velocidade"], 2),
+                            bateu_em, round(time.time() - inicio, 1)])
+            arquivo.flush()
             print(
                 f"partida {partida}/{partidas} | obstaculos {obs_final:3d} | "
                 f"pontos {info['pontos']:5d} | bateu em: {bateu_em}"
@@ -84,6 +97,7 @@ def main():
                 time.sleep(1.5)
             jogo.reiniciar()
     finally:
+        arquivo.close()
         jogo.fechar()
 
     if resultados:
